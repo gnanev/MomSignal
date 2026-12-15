@@ -1,0 +1,64 @@
+# Operating-system files
+.DS_Store
+Thumbs.db
+ehthumbs.db
+Desktop.ini
+
+# Editors and IDEs
+.vscode/
+.idea/
+*.iml
+*.user
+*.suo
+*.swp
+*.swo
+*~
+
+# Logs and temporary files
+*.log
+*.tmp
+*.bak
+
+# ESP-IDF firmware
+/device/build/
+/device/managed_components/
+/device/.espressif/
+/device/sdkconfig
+/device/sdkconfig.old
+/device/compile_commands.json
+/device/.clangd/
+/device/.ccls-cache/
+
+# C/C++ generated artifacts
+*.o
+*.a
+*.elf
+*.map
+*.bin
+CMakeCache.txt
+CMakeFiles/
+cmake_install.cmake
+
+# Python generated files and local environments
+__pycache__/
+*.py[cod]
+*.egg-info/
+.venv/
+venv/
+
+# Android / Gradle
+/android/.gradle/
+/android/.idea/
+/android/local.properties
+/android/build/
+/android/app/build/
+/android/.externalNativeBuild/
+/android/.cxx/
+/android/captures/
+*.apk
+*.aab
+
+# Signing keys and local signing configuration
+*.jks
+*.keystore
+/android/keystore.properties
