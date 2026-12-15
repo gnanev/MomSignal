@@ -143,6 +143,24 @@ static void close_dac(void)
     ESP_LOGI(TAG, "DAC closed; GPIO26 released");
 }
 
+static bool precharge_dac(uint8_t *buffer)
+{
+    for (size_t index = 0; index < SOUND_WRITE_BLOCK_SIZE; ++index) {
+        buffer[index] = (uint8_t)(
+            (128U * (uint32_t)(index + 1U)) / SOUND_WRITE_BLOCK_SIZE);
+    }
+
+    esp_err_t result = dac_continuous_write(
+        dac_handle, buffer, SOUND_WRITE_BLOCK_SIZE, NULL,
+        SOUND_WRITE_TIMEOUT_MS);
+    if (result != ESP_OK) {
+        ESP_LOGW(TAG, "DAC startup precharge failed: %s",
+                 esp_err_to_name(result));
+        return false;
+    }
+    return true;
+}
+
 static void ramp_dac_to_zero(uint8_t start_value, uint8_t *buffer)
 {
     const size_t ramp_samples =
@@ -187,6 +205,11 @@ static void playback_task(void *argument)
         }
 
         open_dac();
+        if (!precharge_dac(output_buffer)) {
+            close_dac();
+            continue;
+        }
+        last_output = 128;
         size_t position = 0;
 
         while (ringing_enabled) {
