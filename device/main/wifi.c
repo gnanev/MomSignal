@@ -12,7 +12,6 @@
 #include "freertos/FreeRTOS.h"
 #include "freertos/task.h"
 #include "led.h"
-#include "nvs_flash.h"
 
 #define WIFI_MAXIMUM_RETRIES 5
 
@@ -46,16 +45,6 @@ static const char *auth_mode_name(wifi_auth_mode_t auth_mode)
     default:
         return "unknown";
     }
-}
-
-static void init_nvs(void)
-{
-    esp_err_t err = nvs_flash_init();
-    if (err == ESP_ERR_NVS_NO_FREE_PAGES || err == ESP_ERR_NVS_NEW_VERSION_FOUND) {
-        ESP_ERROR_CHECK(nvs_flash_erase());
-        err = nvs_flash_init();
-    }
-    ESP_ERROR_CHECK(err);
 }
 
 static void wifi_event_handler(void *arg, esp_event_base_t event_base,
@@ -117,7 +106,6 @@ static bool start_connection(const uint8_t *ssid, size_t ssid_length)
 void wifi_init(void)
 {
     led_set_wifi_connected(false);
-    init_nvs();
     ESP_ERROR_CHECK(esp_netif_init());
     ESP_ERROR_CHECK(esp_event_loop_create_default());
 

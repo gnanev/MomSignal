@@ -9,9 +9,12 @@
 #include "freertos/FreeRTOS.h"
 #include "freertos/task.h"
 #include "led.h"
+#include "nvs.h"
 
 #define SOUND_MAX_VOLUME 10
-#define SOUND_DEFAULT_VOLUME 5
+#define SOUND_DEFAULT_VOLUME 10
+#define SOUND_NVS_NAMESPACE "sound"
+#define SOUND_NVS_VOLUME_KEY "volume"
 #define SOUND_DMA_BUFFER_SIZE 256
 #define SOUND_WRITE_BLOCK_SIZE (SOUND_DMA_BUFFER_SIZE * 4)
 #define SOUND_WRITE_TIMEOUT_MS 100
@@ -30,6 +33,60 @@ static size_t wav_sample_count;
 static uint32_t wav_sample_rate;
 static volatile bool ringing_enabled;
 static volatile uint8_t playback_volume = SOUND_DEFAULT_VOLUME;
+
+static void load_saved_volume(void)
+{
+    nvs_handle_t nvs_handle;
+    esp_err_t result = nvs_open(SOUND_NVS_NAMESPACE, NVS_READONLY,
+                                &nvs_handle);
+    if (result == ESP_ERR_NVS_NOT_FOUND) {
+        ESP_LOGI(TAG, "No saved volume; using default %u/10",
+                 SOUND_DEFAULT_VOLUME);
+        return;
+    }
+    if (result != ESP_OK) {
+        ESP_LOGW(TAG, "Could not open volume storage: %s",
+                 esp_err_to_name(result));
+        return;
+    }
+
+    uint8_t saved_volume;
+    result = nvs_get_u8(nvs_handle, SOUND_NVS_VOLUME_KEY, &saved_volume);
+    nvs_close(nvs_handle);
+
+    if (result == ESP_OK) {
+        if (saved_volume <= SOUND_MAX_VOLUME) {
+            playback_volume = saved_volume;
+            ESP_LOGI(TAG, "Restored volume %u/10", saved_volume);
+        } else {
+            ESP_LOGW(TAG, "Ignoring out-of-range saved volume %u",
+                     saved_volume);
+        }
+    } else if (result != ESP_ERR_NVS_NOT_FOUND) {
+        ESP_LOGW(TAG, "Ignoring invalid saved volume: %s",
+                 esp_err_to_name(result));
+    }
+}
+
+static void save_volume(uint8_t volume)
+{
+    nvs_handle_t nvs_handle = 0;
+    esp_err_t result = nvs_open(SOUND_NVS_NAMESPACE, NVS_READWRITE,
+                                &nvs_handle);
+    if (result == ESP_OK) {
+        result = nvs_set_u8(nvs_handle, SOUND_NVS_VOLUME_KEY, volume);
+    }
+    if (result == ESP_OK) {
+        result = nvs_commit(nvs_handle);
+    }
+    if (nvs_handle != 0) {
+        nvs_close(nvs_handle);
+    }
+
+    if (result != ESP_OK) {
+        ESP_LOGE(TAG, "Could not save volume: %s", esp_err_to_name(result));
+    }
+}
 
 static uint16_t read_u16_le(const uint8_t *data)
 {
@@ -263,6 +320,7 @@ static void playback_task(void *argument)
 
 void sound_init(void)
 {
+    load_saved_volume();
     ESP_ERROR_CHECK(load_embedded_wav() ? ESP_OK : ESP_ERR_INVALID_ARG);
 
     BaseType_t task_created = xTaskCreate(playback_task, "sound_playback", 3072,
@@ -291,6 +349,7 @@ void sound_set_volume(uint8_t volume)
         volume = SOUND_MAX_VOLUME;
     }
     playback_volume = volume;
+    save_volume(volume);
     if (playback_task_handle != NULL) {
         xTaskNotifyGive(playback_task_handle);
     }

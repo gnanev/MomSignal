@@ -9,12 +9,25 @@
 #include <stdlib.h>
 #include <string.h>
 
+#include "esp_err.h"
 #include "freertos/FreeRTOS.h"
 #include "freertos/task.h"
 #include "led.h"
+#include "nvs_flash.h"
 #include "server.h"
 #include "sound.h"
 #include "wifi.h"
+
+static void init_nvs(void)
+{
+    esp_err_t result = nvs_flash_init();
+    if (result == ESP_ERR_NVS_NO_FREE_PAGES ||
+        result == ESP_ERR_NVS_NEW_VERSION_FOUND) {
+        ESP_ERROR_CHECK(nvs_flash_erase());
+        result = nvs_flash_init();
+    }
+    ESP_ERROR_CHECK(result);
+}
 
 static bool read_line(char *buffer, size_t buffer_size, bool echo,
                       bool stop_on_connection_change,
@@ -123,6 +136,7 @@ static void set_sound_volume(void)
 void app_main(void)
 {
     char selection[8];
+    init_nvs();
     led_init();
     sound_init();
     wifi_init();
